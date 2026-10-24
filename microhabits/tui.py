@@ -195,16 +195,17 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
         for habit in tui.tui_habits:
             row = habits_matrix.create_row()
             onscreen_name = _decide_onscreen_name(habit, options.get("show_alias"))
+            is_selected = habit == tui.get_selected_habit()
 
             # The entire row shares the same attr, but each
             # button will have a different toggle per date
             attr = _decide_attr(
-                is_selected=habit == tui.get_selected_habit(),
+                is_selected=is_selected,
                 hide_completed=options.get("hide_completed"),
                 is_due=habit.is_due(tui.selected_date),
             )
 
-            row[0] = TextCell(onscreen_name)
+            row[0] = TextCell(onscreen_name, attr=attr)
             for i, date in enumerate(tui.onscreen_dates()):
                 row[i + 1] = TextCell(text=_decide_toggle(habit, date.date), attr=attr)
 
