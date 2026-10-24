@@ -1,7 +1,8 @@
-"""Provied curses TUI. Handles rendering a grid with dates and statuses, managing user input."""
+"""Provides curses TUI. Handles rendering a grid with dates and statuses, managing user input."""
 
 import curses
 import datetime
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Callable
@@ -10,6 +11,7 @@ from . import keybinds
 from .habit import Habit
 from .habits_collection import HabitsManager
 from .options import OptionsManager
+from .textmatrix import TextCell, TextMatrix
 
 STATUSES_DISPLAY = {
     None: " ",
@@ -43,102 +45,88 @@ type RowSegment = tuple[str, int]
 type Row = list[RowSegment]
 
 
-class _Pad:
-    """Helper for managing text contents in curses pads."""
-
-    def __init__(self) -> None:
-        """Initialize the Pad with an empty contents list."""
+class TextMatrixPad:
+    def __init__(self, tm: TextMatrix) -> None:
+        self.tm = tm
         self.pad: curses.window
-        self.contents: list[Row] = []
 
-    def add_str(self, content: str, attr: int = curses.A_NORMAL) -> None:
-        """Adds row to list of contents"""
-        self.contents.append([(content, attr)])
+    def display_at(self, pad_min: Position, screen_min: Position, screen_max: Position):
+        height = self.tm.get_height() + 1
+        width = self.tm.get_width() + 1
 
-    def add_segments(self, segments: Row) -> None:
-        """Adds a row composed of multiple styled text segments."""
-        self.contents.append(segments)
+        self.pad = curses.newpad(height, width)
 
-    def get_height(self) -> int:
-        """Returns height of pad, i.e. number of rows."""
-        return len(self.contents)
-
-    def get_width(self) -> int:
-        """Returns widest row in pad."""
-        return max(sum(len(content) for content, _ in row) for row in self.contents)
-
-    def refresh(self, pad_min: Position, screen_min: Position, screen_max: Position):
-        """Shows the pad at the specified position"""
-        self.pad = curses.newpad(self.get_height() + 1, self.get_width() + 1)
-        for row, segments in enumerate(self.contents):
+        for i in range(self.tm.get_height()):
             col = 0
-            for content, attr in segments:
-                self.pad.addstr(row, col, content, attr)
-                col += len(content)
+            for j in range(len(self.tm.get_row(i))):
+                text, attr = self.tm.get_cell(i, j)
+                self.pad.addstr(i, col, text, attr)
+                col += len(text)
+
         pminrow, pmincol = pad_min
         sminrow, smincol = screen_min
         smaxrow, smaxcol = screen_max
         self.pad.refresh(pminrow, pmincol, sminrow, smincol, smaxrow, smaxcol)
 
-    def __repr__(self) -> str:
-        """Return the string representation of the pad contents."""
-        return "\n".join(
-            "".join(content for content, _ in row) for row in self.contents
-        )
+
+@dataclass
+class OnScreenDate:
+    date: datetime.date
+    pretty_format: str
+
+    def __post_init__(self) -> None:
+        self.pretty_date: str = self.date.strftime(self.pretty_format)
 
 
 @dataclass
 class TuiState:
     """Manages state of TUI."""
 
+    days_back: int
+    days_forward: int
+    pretty_format: str
     tui_habits: list[Habit]
     today: datetime.date = datetime.date.today()
+    selected_date: datetime.date = datetime.date.today()
+    selected_habit_idx: int = 0
     curses_loop: bool = True
 
-    def __post_init__(self) -> None:
-        self.selected_date = self.today
-        self.selected_habit = self.tui_habits[0]
+    def onscreen_dates(self) -> list[OnScreenDate]:
+        return [
+            OnScreenDate(self.selected_date + timedelta(days=delta), self.pretty_format)
+            for delta in range(-self.days_back, self.days_forward + 1)
+        ]
+
+    def get_selected_habit(self) -> Habit:
+        return self.tui_habits[self.selected_habit_idx]
+
+    def get_habits(self) -> list[Habit]:
+        return self.tui_habits
+
+    def count(self) -> int:
+        return len(self.tui_habits)
 
 
-def _format_name(
-    habit: Habit, show_alias: bool, name_cutoff: int, cutoff_char: str
-) -> str:
-    name = habit.get_alias_or_name() if show_alias else habit.get_name()
+def _decide_onscreen_name(habit: Habit, show_alias: bool) -> str:
+    if show_alias:
+        name = habit.get_alias_or_name()
+    else:
+        name = habit.get_name()
 
-    # Add indicator if the habit has an associated file
     if habit.get_file():
         name = f"[f] {name}"
 
-    # Shorten long names
-    last_visible_character = name_cutoff - 2
-    if len(name) > last_visible_character:
-        name = name[:last_visible_character] + cutoff_char
-
-    return name.ljust(name_cutoff)
+    return name
 
 
-def _dates_row(
-    dates: list[datetime.date],
-    today: datetime.date,
-    name_cutoff: int,
-    pretty_format: str,
-    padding: int,
-) -> Row:
-    segments: Row = [(" " * name_cutoff, curses.A_NORMAL)]
-    for date in dates:
-        attr = curses.A_BOLD if date == today else curses.A_NORMAL
-        segments.append((date.strftime(pretty_format).ljust(padding), attr))
-    return segments
-
-
-def _decide_toggle(habit: Habit, date: datetime.date, padding: int) -> str:
-    if s := habit.get_status(date):
-        toggle_char = STATUSES_DISPLAY[s]
+def _decide_toggle(habit: Habit, date: datetime.date) -> str:
+    if status := habit.get_status(date):
+        toggle = f"[{STATUSES_DISPLAY[status]}]"
     elif habit.is_due(date):
-        toggle_char = " "
+        toggle = "[ ]"
     else:
-        toggle_char = "o"
-    return f"[{toggle_char}]".ljust(padding)
+        toggle = "[o]"
+    return toggle
 
 
 def _decide_attr(is_selected: bool, hide_completed: bool, is_due: bool) -> int:
@@ -151,24 +139,6 @@ def _decide_attr(is_selected: bool, hide_completed: bool, is_due: bool) -> int:
     return attr
 
 
-def _get_selected_index(habits: list[Habit], habit: Habit):
-    return habits.index(habit)
-
-
-def _refresh_pads(
-    stdscr,
-    header_pad: _Pad,
-    habits_pad: _Pad,
-    selected_habits_nr: int,
-    scroll_margin: int,
-):
-    y_max, x_max = (p - 1 for p in stdscr.getmaxyx())
-    header_bottom = header_pad.get_height() - 1
-    scroll = max(0, selected_habits_nr - y_max + header_bottom + scroll_margin)
-    header_pad.refresh((0, 0), (0, 0), (header_bottom, x_max))
-    habits_pad.refresh((scroll, 0), (header_bottom + 1, 0), (y_max, x_max))
-
-
 def _handle_keypress(key: str, tui: TuiState, options: OptionsManager, stdscr) -> None:
     if key in KEYBINDS:
         KEYBINDS[key](tui=tui, options=options, stdscr=stdscr)
@@ -176,7 +146,12 @@ def _handle_keypress(key: str, tui: TuiState, options: OptionsManager, stdscr) -
 
 def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
     """Start TUI."""
-    tui = TuiState(habits_manager.get_unhidden())
+    tui = TuiState(
+        days_back=options.get("days_back"),
+        days_forward=options.get("days_forward"),
+        pretty_format=options.get("pretty_date_format"),
+        tui_habits=habits_manager.get_unhidden(),
+    )
 
     # if time is between 00:00 and 03:00, stay on previous day
     if datetime.time(0, 0) <= datetime.datetime.now().time() < datetime.time(3, 0):
@@ -186,67 +161,64 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
     stdscr.refresh()  # needed so everything displays at program start without a keypress
 
     while tui.curses_loop:
-        header_pad = _Pad()
-        habits_pad = _Pad()
+        max_name_length = options.get("name_cutoff")
         date_padding = options.get("date_padding")
-        name_cutoff = options.get("name_cutoff")
+        n_days_back = options.get("days_back")
+        n_days_forward = options.get("days_forward")
 
-        # The marker for the selected date
-        header_pad.add_str(
-            " " * (name_cutoff + date_padding * options.get("days_back"))
-            + "-" * date_padding,
-            attr=curses.A_BOLD,
+        col_widths = [max_name_length] + [date_padding] * (
+            n_days_back + n_days_forward + 1
         )
 
-        on_screen_dates = [
-            tui.selected_date + timedelta(days=delta)
-            for delta in range(
-                -options.get("days_back"), options.get("days_forward") + 1
-            )
-        ]
-
-        # Row of dates to be shown
-        header_pad.add_segments(
-            _dates_row(
-                on_screen_dates,
-                tui.today,
-                name_cutoff,
-                options.get("pretty_date_format"),
-                date_padding,
-            )
+        # Create a text matrix and decide each columns width
+        header_matrix = TextMatrix(
+            col_widths, cutoff_char=options.get("name_cutoff_char")
         )
 
-        # Add habits to pad
+        # The habits matrix has the same column widths as the header matrix
+        habits_matrix = deepcopy(header_matrix)
+
+        # Create an indicator for the selected date on the topmost row
+        header_matrix.create_row()[n_days_back + 1] = TextCell(
+            "-" * date_padding, attr=curses.A_BOLD
+        )
+
+        # The row of dates to be shown
+        dates_row = header_matrix.create_row()
+        for i, date in enumerate(tui.onscreen_dates()):
+            dates_row[1 + i] = TextCell(
+                date.pretty_date,
+                attr=curses.A_BOLD if date.date == tui.today else curses.A_NORMAL,
+            )
+
         for habit in tui.tui_habits:
-            habit_row: str = _format_name(
-                habit,
-                options.get("show_alias"),
-                options.get("name_cutoff"),
-                options.get("name_cutoff_char"),
+            row = habits_matrix.create_row()
+            onscreen_name = _decide_onscreen_name(habit, options.get("show_alias"))
+
+            # The entire row shares the same attr, but each
+            # button will have a different toggle per date
+            attr = _decide_attr(
+                is_selected=habit == tui.get_selected_habit(),
+                hide_completed=options.get("hide_completed"),
+                is_due=habit.is_due(tui.selected_date),
             )
 
-            # Add toggle for each date shown
-            for date in on_screen_dates:
-                habit_row += _decide_toggle(habit, date, date_padding)
-
-            habits_pad.add_str(
-                habit_row,
-                attr=_decide_attr(
-                    is_selected=habit == tui.selected_habit,
-                    hide_completed=options.get("hide_completed"),
-                    is_due=habit.is_due(tui.selected_date),
-                ),
-            )
+            row[0] = TextCell(onscreen_name)
+            for i, date in enumerate(tui.onscreen_dates()):
+                row[i + 1] = TextCell(text=_decide_toggle(habit, date.date), attr=attr)
 
         # Refresh all pads at once.
         curses.update_lines_cols()  # detect screen resize
 
-        _refresh_pads(
-            stdscr,
-            header_pad,
-            habits_pad,
-            selected_habits_nr=_get_selected_index(tui.tui_habits, tui.selected_habit),
-            scroll_margin=options.get("scroll_margin"),
+        y_max, x_max = (p - 1 for p in stdscr.getmaxyx())
+        header_bottom = header_matrix.get_height() - 1
+        scroll_margin = options.get("scroll_margin")
+
+        scroll = max(0, tui.selected_habit_idx - y_max + header_bottom + scroll_margin)
+
+        TextMatrixPad(header_matrix).display_at((0, 0), (0, 0), (header_bottom, x_max))
+        TextMatrixPad(habits_matrix).display_at(
+            (scroll, 0), (header_bottom + 1, 0), (y_max, x_max)
         )
 
         _handle_keypress(stdscr.getkey(), tui, options, stdscr)

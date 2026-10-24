@@ -32,9 +32,7 @@ def keybind_handler(func):
 
 
 def _move_vertical(tui: TuiState, distance: int):
-    current_selected = tui.tui_habits.index(tui.selected_habit)
-    new_selected = (current_selected + distance) % len(tui.tui_habits)
-    tui.selected_habit = tui.tui_habits[new_selected]
+    tui.selected_habit_idx = (tui.selected_habit_idx + distance) % tui.count()
 
 
 def _move_horizontal(tui: TuiState, distance: int):
@@ -63,12 +61,12 @@ def move_right(*_, tui: TuiState):
 
 @keybind_handler
 def move_top(*_, tui: TuiState):
-    tui.selected_habit = tui.tui_habits[0]
+    tui.selected_habit_idx = 0
 
 
 @keybind_handler
 def move_bottom(*_, tui: TuiState):
-    tui.selected_habit = tui.tui_habits[-1]
+    tui.selected_habit_idx = tui.count() - 1
 
 
 @keybind_handler
@@ -83,14 +81,14 @@ def halt(*_, tui: TuiState):
 
 @keybind_handler
 def next_status(*_, tui: TuiState):
-    tui.selected_habit.next_status(tui.selected_date)
+    tui.get_selected_habit().next_status(tui.selected_date)
 
 
 @keybind_handler
 def next_status_all(*_, tui: TuiState):
-    tui.selected_habit.next_status(tui.selected_date)
-    wanted_status = tui.selected_habit.get_status(tui.selected_date)
-    for habit in tui.tui_habits:
+    tui.get_selected_habit().next_status(tui.selected_date)
+    wanted_status = tui.get_selected_habit().get_status(tui.selected_date)
+    for habit in tui.get_habits():
         habit.set_status(tui.selected_date, wanted_status)
 
 
@@ -106,7 +104,7 @@ def toggle_show_aliases(*_, options: OptionsManager):
 
 @keybind_handler
 def open_in_editor(*_, tui: TuiState, stdscr):
-    if file := tui.selected_habit.get_file():
+    if file := tui.get_selected_habit().get_file():
         subprocess.run([EDITOR, os.path.expanduser(file)], check=False)
     stdscr.clear()
     stdscr.refresh()
