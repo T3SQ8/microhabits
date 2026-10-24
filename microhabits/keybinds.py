@@ -4,9 +4,11 @@
 
 from __future__ import annotations
 
+import curses
 import inspect
 import os
 import subprocess
+import textwrap
 from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
@@ -106,5 +108,67 @@ def toggle_show_aliases(*_, options: OptionsManager):
 def open_in_editor(*_, tui: TuiState, stdscr):
     if file := tui.get_selected_habit().get_file():
         subprocess.run([EDITOR, os.path.expanduser(file)], check=False)
+    stdscr.clear()
+    stdscr.refresh()
+
+
+@keybind_handler
+def show_note(*_, tui: TuiState, stdscr):
+    note = tui.get_selected_habit().note
+    if not note:
+        return
+
+    screen_height, screen_width = stdscr.getmaxyx()
+    popup_width = min(76, screen_width - 2)
+    content_width = max(1, popup_width - 4)
+    wrapped_note = [
+        line
+        for source_line in note.splitlines() or [""]
+        for line in (
+            textwrap.wrap(
+                source_line,
+                content_width,
+                drop_whitespace=False,
+                replace_whitespace=False,
+            )
+            or [""]
+        )
+    ]
+    popup_height = min(len(wrapped_note) + 2, screen_height - 2)
+    visible_lines = max(1, popup_height - 2)
+    top = (screen_height - popup_height) // 2
+    left = (screen_width - popup_width) // 2
+
+    window = curses.newwin(popup_height, popup_width, top, left)
+    window.box()
+    title = f" {tui.get_selected_habit().get_name()} "[: popup_width - 4]
+    window.addstr(0, 2, title, curses.A_BOLD)
+    window.addstr(
+        popup_height - 1, 2, " Up/Down scroll, any other key closes "[: popup_width - 4]
+    )
+    window.refresh()
+
+    note_pad = curses.newpad(max(1, len(wrapped_note)), content_width)
+    for row, line in enumerate(wrapped_note):
+        note_pad.addstr(row, 0, line)
+
+    scroll = 0
+    while True:
+        note_pad.refresh(
+            scroll,
+            0,
+            top + 1,
+            left + 2,
+            top + popup_height - 2,
+            left + popup_width - 3,
+        )
+        key = stdscr.getkey()
+        if key in ("KEY_UP", "k"):
+            scroll = max(0, scroll - 1)
+        elif key in ("KEY_DOWN", "j"):
+            scroll = min(max(0, len(wrapped_note) - visible_lines), scroll + 1)
+        else:
+            break
+
     stdscr.clear()
     stdscr.refresh()

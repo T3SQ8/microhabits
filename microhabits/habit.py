@@ -18,6 +18,7 @@ class Habit:
     alias: Optional[str] = None
     log: Log = field(default_factory=Log)
     hide_from_tui: bool = False
+    note: Optional[str] = None
 
     def get_name(self) -> str:
         """Return name of the habit."""

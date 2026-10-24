@@ -37,6 +37,7 @@ KEYBINDS: dict[str, Callable] = {
     "g": keybinds.move_top,
     "G": keybinds.move_bottom,
     "E": keybinds.open_in_editor,
+    "T": keybinds.show_note,
     "S": keybinds.next_status_all,
 }
 

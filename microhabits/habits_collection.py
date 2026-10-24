@@ -49,7 +49,8 @@ class HabitsManager:
                 due_on = habit.get("due_on")  # Default frequency daily
                 file = habit.get("file")
                 alias = habit.get("alias")
-                self.habits[name] = Habit(name, due_on, file, alias)
+                note = habit.get("note")
+                self.habits[name] = Habit(name, due_on, file, alias, note=note)
 
     def load_log_from_file(self) -> None:
         """Load completion logs from a CSV file and apply to habits."""
