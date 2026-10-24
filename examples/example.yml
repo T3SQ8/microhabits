@@ -1,15 +1,15 @@
 habits:
-  - name: Exercise
+  - name: Habit with an alias (SHIFT-A)
     due_on:
       days_of_week: ['monday', 'wednesday', 'friday']
-    alias: GYM
+    alias: FOO
 
   - name: Random habit
     due_on:
       frequency: 3 # due every 3 days
 
-  - name: Backup
-    file: backup-steps.txt
+  - name: Habit with a file attached (SHIFT-E)
+    file: file.txt
     due_on:
       days_of_month: [1, 15]
     alias: BKPS
@@ -107,3 +107,8 @@ habits:
         - [ ] Foo74
         - [ ] Foo75
         - [ ] Foo76
+
+  - name: Habit an attached file and note
+    file: file
+    note: |
+      Hello :)

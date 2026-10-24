@@ -114,8 +114,20 @@ def _decide_onscreen_name(habit: Habit, show_alias: bool) -> str:
     else:
         name = habit.get_name()
 
-    if habit.get_file():
-        name = f"[f] {name}"
+    has_file = bool(habit.get_file())
+    has_note = bool(habit.note)
+
+    if has_file and has_note:
+        prefix = "[f,n]"
+    elif has_file:
+        prefix = "[f]"
+    elif has_note:
+        prefix = "[n]"
+    else:
+        prefix = ""
+
+    if prefix:
+        name = f"{prefix} {name}"
 
     return name
 
