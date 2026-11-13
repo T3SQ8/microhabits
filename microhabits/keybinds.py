@@ -148,7 +148,9 @@ def show_note(*_, tui: TuiState, stdscr):
     )
     window.refresh()
 
-    note_pad = curses.newpad(max(1, len(wrapped_note)), content_width)
+    # One spare column so a full-width line on the last row doesn't write
+    # into the pad's bottom-right cell, which makes curses raise an error.
+    note_pad = curses.newpad(max(1, len(wrapped_note)), content_width + 1)
     for row, line in enumerate(wrapped_note):
         note_pad.addstr(row, 0, line)
 
