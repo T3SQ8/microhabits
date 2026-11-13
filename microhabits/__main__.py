@@ -71,8 +71,11 @@ def main():
         with FileLock(LOCK_FILE, timeout=0):
             habits = HabitsManager(args.habits_file, args.log_file).load_files()
             options: OptionsManager = OptionsManager().load_conf_file(args.conf_file)
-            wrapper(lambda stdscr: run(stdscr, habits, options))
-            habits.save_log_to_file()
+            try:
+                wrapper(lambda stdscr: run(stdscr, habits, options))
+            finally:
+                # Save even if the TUI crashed or was interrupted (e.g. Ctrl-C)
+                habits.save_log_to_file()
     except Timeout:
         print("Another instance is already running. Exiting.")
         sys.exit(1)

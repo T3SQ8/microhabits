@@ -2,6 +2,9 @@
 their completion logs to and from YAML and CSV files."""
 
 import csv
+import os
+import shutil
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from os import PathLike
@@ -77,17 +80,35 @@ class HabitsManager:
                     self.habits[name] = habit
 
     def save_log_to_file(self) -> None:
-        """Save all habit completion logs to a CSV file."""
-        with open(self.log_file, "w", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=["date", "name", "status"])
-            writer.writeheader()
-            for name, habit in self.habits.items():
-                for date, status in habit.log.statuses.items():
-                    if status is not None:
-                        writer.writerow(
-                            {
-                                "date": date.strftime(LOG_DATE_FORMAT),
-                                "name": name,
-                                "status": status,
-                            }
-                        )
+        """Save all habit completion logs to a CSV file.
+
+        Writes to a temporary file in the same directory and then atomically replaces the log,
+        so a failure mid-write never leaves a truncated or empty log behind.
+        """
+        # Resolve symlinks so a symlinked log file is updated rather than replaced
+        target = os.path.realpath(self.log_file)
+        fd, tmp_path = tempfile.mkstemp(
+            dir=os.path.dirname(target), prefix=".log-", suffix=".csv.tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=["date", "name", "status"])
+                writer.writeheader()
+                for name, habit in self.habits.items():
+                    for date, status in habit.log.statuses.items():
+                        if status is not None:
+                            writer.writerow(
+                                {
+                                    "date": date.strftime(LOG_DATE_FORMAT),
+                                    "name": name,
+                                    "status": status,
+                                }
+                            )
+                f.flush()
+                os.fsync(f.fileno())
+            if os.path.exists(target):
+                shutil.copymode(target, tmp_path)  # mkstemp creates files as 0600
+            os.replace(tmp_path, target)
+        except BaseException:
+            os.unlink(tmp_path)
+            raise
