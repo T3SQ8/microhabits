@@ -74,6 +74,7 @@ class HabitsManager:
                         name=name, due_on={"frequency": 0}, hide_from_tui=True
                     )
                     habit.set_status(date, status)
+                    self.habits[name] = habit
 
     def save_log_to_file(self) -> None:
         """Save all habit completion logs to a CSV file."""
