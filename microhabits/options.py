@@ -40,7 +40,7 @@ class OptionsManager:
 
     def __init__(self) -> None:
         """Initialize the default values."""
-        self.options: Options = DEFAULT_OPTIONS
+        self.options: Options = DEFAULT_OPTIONS.copy()
 
     def load_conf_file(self, opt_file: str | PathLike) -> Self:
         """Load options from a YAML file."""
