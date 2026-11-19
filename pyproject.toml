@@ -7,8 +7,8 @@ name = "microhabits"
 version = "0.0.4"
 description = "Minimal habit tracker"
 readme = "README.md"
-requires-python = ">=3.7"
-dependencies = ["pyyaml", "python-dateutil", "filelock", "sortedcontainers"]
+requires-python = ">=3.12"
+dependencies = ["pyyaml", "filelock", "sortedcontainers"]
 
 [project.optional-dependencies]
 typing = [
