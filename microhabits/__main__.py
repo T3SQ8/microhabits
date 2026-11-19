@@ -53,7 +53,7 @@ def main():
         dest="conf_file",
         type=Path,
         default=DEFAULT_CONF_FILE,
-        help="specify CSV file for logging activity",
+        help="specify the options file in YAML format",
     )
     parser.add_argument(
         "-l",
