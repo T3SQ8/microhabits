@@ -57,7 +57,7 @@ class HabitsManager:
 
     def load_log_from_file(self) -> None:
         """Load completion logs from a CSV file and apply to habits."""
-        with open(self.log_file, "r", encoding="utf-8") as f:
+        with open(self.log_file, "r", encoding="utf-8", newline="") as f:
             reader = csv.DictReader(f)
 
             for entry in reader:
@@ -91,7 +91,7 @@ class HabitsManager:
             dir=os.path.dirname(target), prefix=".log-", suffix=".csv.tmp"
         )
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=["date", "name", "status"])
                 writer.writeheader()
                 for name, habit in self.habits.items():
