@@ -15,8 +15,6 @@ from .habits_collection import HabitsManager
 from .options import OptionsManager
 from .tui import run
 
-LOCK_FILE = "/tmp/microhabits.lock"
-
 XDG_CONFIG_HOME = Path(getenv("XDG_CONFIG_HOME", default=Path.home() / ".config"))
 XDG_DATA_HOME = Path(getenv("XDG_DATA_HOME", default=Path.home() / ".local/share"))
 
@@ -67,8 +65,13 @@ def main():
 
     args = parser.parse_args()
 
+    # Lock next to the log (the only file written) so each user, and each log, gets its own lock.
+    # Resolve symlinks so a symlinked log shares its target's lock. Hidden, as it outlives the run.
+    log_path = args.log_file.resolve()
+    lock_path = log_path.with_name(f".{log_path.name}.lock")
+
     try:
-        with FileLock(LOCK_FILE, timeout=0):
+        with FileLock(lock_path, timeout=0):
             habits = HabitsManager(args.habits_file, args.log_file).load_files()
             options: OptionsManager = OptionsManager().load_conf_file(args.conf_file)
             try:
@@ -77,7 +80,9 @@ def main():
                 # Save even if the TUI crashed or was interrupted (e.g. Ctrl-C)
                 habits.save_log_to_file()
     except Timeout:
-        print("Another instance is already running. Exiting.")
+        print(
+            f'Another instance is already using "{log_path}". Exiting.', file=sys.stderr
+        )
         sys.exit(1)
 
 
