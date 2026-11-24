@@ -42,15 +42,26 @@ class OptionsManager:
         """Initialize the default values."""
         self.options: Options = DEFAULT_OPTIONS.copy()
 
-    def load_conf_file(self, opt_file: str | PathLike) -> Self:
-        """Load options from a YAML file."""
-        with open(opt_file, "r", encoding="utf-8") as f:
-            for k, v in yaml.safe_load(f).items():
-                if k not in self.options:
-                    raise ValueError(
-                        f'non-valid config "{k}" specified in "{opt_file}"'
-                    )
-                self.options[k] = v
+    def load_conf_file(
+        self, opt_file: str | PathLike, missing_ok: bool = False
+    ) -> Self:
+        """Load options from a YAML file. An empty file keeps the defaults, as does a missing
+        file when missing_ok is set."""
+        try:
+            with open(opt_file, "r", encoding="utf-8") as f:
+                conf = yaml.safe_load(f) or {}
+        except FileNotFoundError:
+            if missing_ok:
+                return self
+            raise
+
+        if not isinstance(conf, dict):
+            raise ValueError(f'expected "key: value" options in "{opt_file}"')
+
+        for k, v in conf.items():
+            if k not in self.options:
+                raise ValueError(f'non-valid config "{k}" specified in "{opt_file}"')
+            self.options[k] = v
         return self
 
     def toggle_option(self, k: str) -> None:

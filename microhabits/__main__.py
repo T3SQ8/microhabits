@@ -73,7 +73,11 @@ def main():
     try:
         with FileLock(lock_path, timeout=0):
             habits = HabitsManager(args.habits_file, args.log_file).load_files()
-            options: OptionsManager = OptionsManager().load_conf_file(args.conf_file)
+            options: OptionsManager = OptionsManager().load_conf_file(
+                args.conf_file,
+                # Only the default options file is optional; a missing "-c FILE" is an error
+                missing_ok=args.conf_file == DEFAULT_CONF_FILE,
+            )
             try:
                 wrapper(lambda stdscr: run(stdscr, habits, options))
             finally:
