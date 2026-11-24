@@ -69,6 +69,7 @@ def main():
     # Resolve symlinks so a symlinked log shares its target's lock. Hidden, as it outlives the run.
     log_path = args.log_file.resolve()
     lock_path = log_path.with_name(f".{log_path.name}.lock")
+    log_path.parent.mkdir(parents=True, exist_ok=True)  # may not exist yet on first run
 
     try:
         with FileLock(lock_path, timeout=0):

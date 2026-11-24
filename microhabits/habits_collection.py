@@ -56,8 +56,14 @@ class HabitsManager:
                 self.habits[name] = Habit(name, due_on, file, alias, note=note)
 
     def load_log_from_file(self) -> None:
-        """Load completion logs from a CSV file and apply to habits."""
-        with open(self.log_file, "r", encoding="utf-8", newline="") as f:
+        """Load completion logs from a CSV file and apply to habits. A missing log file (e.g. on
+        first run) means there is no history yet; it is created on save."""
+        try:
+            f = open(self.log_file, "r", encoding="utf-8", newline="")
+        except FileNotFoundError:
+            return
+
+        with f:
             reader = csv.DictReader(f)
 
             for entry in reader:
