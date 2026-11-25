@@ -141,6 +141,12 @@ def show_note(*_, tui: TuiState, stdscr):
         )
     ]
     popup_height = min(len(wrapped_note) + 2, screen_height - 2)
+
+    # Too small for a bordered popup with at least one line of text
+    if popup_height < 3 or popup_width < 5:
+        curses.beep()
+        return
+
     visible_lines = max(1, popup_height - 2)
     top = (screen_height - popup_height) // 2
     left = (screen_width - popup_width) // 2
