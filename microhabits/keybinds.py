@@ -34,7 +34,8 @@ def keybind_handler(func):
 
 
 def _move_vertical(tui: TuiState, distance: int):
-    tui.selected_habit_idx = (tui.selected_habit_idx + distance) % tui.count()
+    if tui.count():
+        tui.selected_habit_idx = (tui.selected_habit_idx + distance) % tui.count()
 
 
 def _move_horizontal(tui: TuiState, distance: int):
@@ -68,7 +69,7 @@ def move_top(*_, tui: TuiState):
 
 @keybind_handler
 def move_bottom(*_, tui: TuiState):
-    tui.selected_habit_idx = tui.count() - 1
+    tui.selected_habit_idx = max(0, tui.count() - 1)
 
 
 @keybind_handler
@@ -83,13 +84,16 @@ def halt(*_, tui: TuiState):
 
 @keybind_handler
 def next_status(*_, tui: TuiState):
-    tui.get_selected_habit().next_status(tui.selected_date)
+    if habit := tui.get_selected_habit():
+        habit.next_status(tui.selected_date)
 
 
 @keybind_handler
 def next_status_all(*_, tui: TuiState):
-    tui.get_selected_habit().next_status(tui.selected_date)
-    wanted_status = tui.get_selected_habit().get_status(tui.selected_date)
+    if not (selected := tui.get_selected_habit()):
+        return
+    selected.next_status(tui.selected_date)
+    wanted_status = selected.get_status(tui.selected_date)
     for habit in tui.get_habits():
         habit.set_status(tui.selected_date, wanted_status)
 
@@ -106,7 +110,8 @@ def toggle_show_aliases(*_, options: OptionsManager):
 
 @keybind_handler
 def open_in_editor(*_, tui: TuiState, stdscr):
-    if file := tui.get_selected_habit().get_file():
+    habit = tui.get_selected_habit()
+    if habit and (file := habit.get_file()):
         subprocess.run([EDITOR, os.path.expanduser(file)], check=False)
     stdscr.clear()
     stdscr.refresh()
@@ -114,9 +119,10 @@ def open_in_editor(*_, tui: TuiState, stdscr):
 
 @keybind_handler
 def show_note(*_, tui: TuiState, stdscr):
-    note = tui.get_selected_habit().note
-    if not note:
+    habit = tui.get_selected_habit()
+    if not (habit and habit.note):
         return
+    note = habit.note
 
     screen_height, screen_width = stdscr.getmaxyx()
     popup_width = min(76, screen_width - 2)
@@ -141,7 +147,7 @@ def show_note(*_, tui: TuiState, stdscr):
 
     window = curses.newwin(popup_height, popup_width, top, left)
     window.box()
-    title = f" {tui.get_selected_habit().get_name()} "[: popup_width - 4]
+    title = f" {habit.get_name()} "[: popup_width - 4]
     window.addstr(0, 2, title, curses.A_BOLD)
     window.addstr(
         popup_height - 1, 2, " Up/Down scroll, any other key closes "[: popup_width - 4]

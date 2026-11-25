@@ -98,7 +98,10 @@ class TuiState:
             for delta in range(-self.days_back, self.days_forward + 1)
         ]
 
-    def get_selected_habit(self) -> Habit:
+    def get_selected_habit(self) -> Habit | None:
+        """Return the selected habit, or None when there are no habits to show."""
+        if not self.tui_habits:
+            return None
         return self.tui_habits[self.selected_habit_idx]
 
     def get_habits(self) -> list[Habit]:
@@ -203,6 +206,9 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
                 date.pretty_date,
                 attr=curses.A_BOLD if date.date == tui.today else curses.A_NORMAL,
             )
+
+        if not tui.tui_habits:
+            habits_matrix.create_row()[0] = TextCell("(no habits)", attr=curses.A_DIM)
 
         for habit in tui.tui_habits:
             row = habits_matrix.create_row()
