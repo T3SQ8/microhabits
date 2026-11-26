@@ -41,19 +41,25 @@ class HabitsManager:
         return self
 
     def load_habits_from_file(self) -> None:
-        """Load habit definitions from a YAML file."""
-        with open(self.habits_file, "r", encoding="utf-8") as f:
-            for habit in yaml.safe_load(f)["habits"]:
-                name = habit["name"]
-                if name in self.habits:
-                    raise ValueError(
-                        f'habit with name "{name}" exists multiple times in "{self.habits_file}"'
-                    )
-                due_on = habit.get("due_on")  # Default frequency daily
-                file = habit.get("file")
-                alias = habit.get("alias")
-                note = habit.get("note")
-                self.habits[name] = Habit(name, due_on, file, alias, note=note)
+        """Load habit definitions from a YAML file. A missing or empty file, or an empty
+        "habits:" list, means there are no habits; the TUI then shows "(no habits)"."""
+        try:
+            with open(self.habits_file, "r", encoding="utf-8") as f:
+                conf = yaml.safe_load(f) or {}
+        except FileNotFoundError:
+            return
+
+        for habit in conf.get("habits") or []:
+            name = habit["name"]
+            if name in self.habits:
+                raise ValueError(
+                    f'habit with name "{name}" exists multiple times in "{self.habits_file}"'
+                )
+            due_on = habit.get("due_on")  # Default frequency daily
+            file = habit.get("file")
+            alias = habit.get("alias")
+            note = habit.get("note")
+            self.habits[name] = Habit(name, due_on, file, alias, note=note)
 
     def load_log_from_file(self) -> None:
         """Load completion logs from a CSV file and apply to habits. A missing log file (e.g. on
