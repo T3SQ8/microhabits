@@ -75,9 +75,13 @@ class HabitsManager:
             for entry in reader:
                 name = entry["name"]
                 status = entry["status"]
-                date = datetime.strptime(
-                    entry["date"], LOG_DATE_FORMAT
-                ).date()  # str to datetime obj
+                try:
+                    date = datetime.strptime(entry["date"], LOG_DATE_FORMAT).date()
+                except ValueError:
+                    raise ValueError(
+                        f'{self.log_file}: line {reader.line_num}: invalid date "{entry["date"]}",'
+                        " expected YYYY-MM-DD"
+                    ) from None
 
                 if habit := self.habits.get(name):
                     habit.log.set_status(date, status)

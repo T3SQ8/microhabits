@@ -9,6 +9,7 @@ from curses import wrapper
 from os import getenv
 from pathlib import Path
 
+import yaml
 from filelock import FileLock, Timeout
 
 from .habits_collection import HabitsManager
@@ -21,6 +22,16 @@ XDG_DATA_HOME = Path(getenv("XDG_DATA_HOME", default=Path.home() / ".local/share
 DEFAULT_HABITS_FILE = XDG_CONFIG_HOME / "microhabits/habits.yml"
 DEFAULT_LOG_FILE = XDG_DATA_HOME / "microhabits/log.csv"
 DEFAULT_CONF_FILE = XDG_CONFIG_HOME / "microhabits/options.yml"
+
+
+def _describe_config_error(e: Exception) -> str:
+    """Return a one-line description of an error raised while loading config files."""
+    if isinstance(e, yaml.MarkedYAMLError) and e.problem_mark is not None:
+        mark = e.problem_mark
+        return (
+            f"{mark.name}: line {mark.line + 1}, column {mark.column + 1}: {e.problem}"
+        )
+    return str(e)
 
 
 def main():
@@ -73,12 +84,17 @@ def main():
 
     try:
         with FileLock(lock_path, timeout=0):
-            habits = HabitsManager(args.habits_file, args.log_file).load_files()
-            options: OptionsManager = OptionsManager().load_conf_file(
-                args.conf_file,
-                # Only the default options file is optional; a missing "-c FILE" is an error
-                missing_ok=args.conf_file == DEFAULT_CONF_FILE,
-            )
+            try:
+                habits = HabitsManager(args.habits_file, args.log_file).load_files()
+                options: OptionsManager = OptionsManager().load_conf_file(
+                    args.conf_file,
+                    # Only the default options file is optional; a missing "-c FILE" is an error
+                    missing_ok=args.conf_file == DEFAULT_CONF_FILE,
+                )
+            except (OSError, ValueError, yaml.YAMLError) as e:
+                # Invalid or unreadable config: one line instead of a traceback
+                print(f"microhabits: {_describe_config_error(e)}", file=sys.stderr)
+                sys.exit(2)
             try:
                 wrapper(lambda stdscr: run(stdscr, habits, options))
             finally:
