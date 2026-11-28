@@ -15,6 +15,7 @@ import yaml
 from .habit import Habit
 
 LOG_DATE_FORMAT = "%Y-%m-%d"
+HABIT_KEYS = {"name", "due_on", "file", "alias", "note"}
 
 
 @dataclass
@@ -49,12 +50,37 @@ class HabitsManager:
         except FileNotFoundError:
             return
 
-        for habit in conf.get("habits") or []:
-            name = habit["name"]
-            if name in self.habits:
+        if not isinstance(conf, dict):
+            raise ValueError(
+                f'{self.habits_file}: expected a "habits:" list at the top level'
+            )
+        if unknown := sorted(map(str, conf.keys() - {"habits"})):
+            raise ValueError(
+                f"{self.habits_file}: unknown top-level key(s) {', '.join(unknown)};"
+                ' expected only "habits:"'
+            )
+        habits = conf.get("habits") or []
+        if not isinstance(habits, list):
+            raise ValueError(f'{self.habits_file}: "habits" must be a list of habits')
+
+        for i, habit in enumerate(habits, start=1):
+            where = f"{self.habits_file}: habit {i}"
+            if not isinstance(habit, dict):
                 raise ValueError(
-                    f'habit with name "{name}" exists multiple times in "{self.habits_file}"'
+                    f'{where}: expected "name: ..." and other keys, got {habit!r}'
                 )
+            name = habit.get("name")
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f'{where}: "name" must be non-empty text')
+            where += f' ("{name}")'
+            if unknown := sorted(habit.keys() - HABIT_KEYS):
+                raise ValueError(f"{where}: unknown key(s) {', '.join(unknown)}")
+            for key in ("file", "alias", "note"):
+                if habit.get(key) is not None and not isinstance(habit[key], str):
+                    raise ValueError(f'{where}: "{key}" must be text')
+            if name in self.habits:
+                raise ValueError(f"{where}: another habit already has this name")
+
             due_on = habit.get("due_on")  # Default frequency daily
             file = habit.get("file")
             alias = habit.get("alias")
