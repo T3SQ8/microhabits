@@ -2,7 +2,7 @@
 based on various scheduling criteria (weekdays, days of month, frequency)."""
 
 import datetime
-from typing import Literal, NotRequired, TypeAlias, TypedDict, cast, get_args
+from typing import Literal, NotRequired, Optional, TypeAlias, TypedDict, cast, get_args
 
 from .log import Log
 
@@ -19,7 +19,7 @@ class DueCriteria(TypedDict):
     frequency: NotRequired[int]
 
 
-type DueOn = DueCriteria | None
+type DueOn = Optional[DueCriteria]
 
 DAY_NAMES: tuple[str, ...] = get_args(DayName)
 

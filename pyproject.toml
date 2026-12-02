@@ -17,3 +17,6 @@ typing = [
 
 [project.scripts]
 microhabits = "microhabits.__main__:main"
+
+[tool.isort]
+profile = "black"
