@@ -2,7 +2,7 @@
 based on various scheduling criteria (weekdays, days of month, frequency)."""
 
 import datetime
-from typing import Literal, NotRequired, Optional, TypeAlias, TypedDict
+from typing import Literal, NotRequired, TypeAlias, TypedDict, cast, get_args
 
 from .log import Log
 
@@ -19,7 +19,60 @@ class DueCriteria(TypedDict):
     frequency: NotRequired[int]
 
 
-type DueOn = Optional[DueCriteria]
+type DueOn = DueCriteria | None
+
+DAY_NAMES: tuple[str, ...] = get_args(DayName)
+
+
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(
+        value, bool
+    )  # YAML "yes" is a bool
+
+
+def parse_due_on(raw: object, where: str) -> DueOn:
+    """Validate a habit's "due_on" as read from the habits file and return it with weekday names
+    lowercased. Raises ValueError, prefixed with `where`, if it is invalid."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f'{where}: "due_on" must contain days_of_week, days_of_month and/or frequency'
+        )
+    if unknown := sorted(map(str, raw.keys() - DueCriteria.__annotations__.keys())):
+        raise ValueError(f"{where}: unknown due_on key(s) {', '.join(unknown)}")
+
+    due_on: DueCriteria = {}
+
+    if (days := raw.get("days_of_week")) is not None:
+        if not isinstance(days, list):
+            raise ValueError(
+                f'{where}: "days_of_week" must be a list, e.g. [monday, friday]'
+            )
+        if bad := [
+            d for d in days if not (isinstance(d, str) and d.lower() in DAY_NAMES)
+        ]:
+            raise ValueError(f'{where}: "days_of_week" has invalid day(s) {bad}')
+        due_on["days_of_week"] = cast(list[DayName], [d.lower() for d in days])
+
+    if (days := raw.get("days_of_month")) is not None:
+        if not isinstance(days, list):
+            raise ValueError(f'{where}: "days_of_month" must be a list, e.g. [1, 15]')
+        if bad := [d for d in days if not (_is_int(d) and 1 <= d <= 31)]:
+            raise ValueError(
+                f'{where}: "days_of_month" has invalid day(s) {bad}, expected 1-31'
+            )
+        due_on["days_of_month"] = days
+
+    if (frequency := raw.get("frequency")) is not None:
+        if not (_is_int(frequency) and frequency >= 0):
+            raise ValueError(
+                f'{where}: "frequency" must be a whole number of days (0 or more),'
+                f" got {frequency!r}"
+            )
+        due_on["frequency"] = frequency
+
+    return due_on
 
 
 def check_due(log: Log, due_on: DueOn, selected_day: datetime.date) -> bool:

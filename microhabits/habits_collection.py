@@ -12,6 +12,7 @@ from typing import Iterable, Self
 
 import yaml
 
+from .due_checker import parse_due_on
 from .habit import Habit
 
 LOG_DATE_FORMAT = "%Y-%m-%d"
@@ -81,7 +82,7 @@ class HabitsManager:
             if name in self.habits:
                 raise ValueError(f"{where}: another habit already has this name")
 
-            due_on = habit.get("due_on")  # Default frequency daily
+            due_on = parse_due_on(habit.get("due_on"), where)  # None: due daily
             file = habit.get("file")
             alias = habit.get("alias")
             note = habit.get("note")
