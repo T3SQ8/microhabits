@@ -14,8 +14,11 @@ import yaml
 
 from .due_checker import parse_due_on
 from .habit import Habit
+from .log import STATUSES
 
 LOG_DATE_FORMAT = "%Y-%m-%d"
+# Statuses that may appear in the log; "no status" (None) is never written
+LOG_STATUSES: tuple[str, ...] = tuple(s for s in STATUSES if s is not None)
 HABIT_KEYS = {"name", "due_on", "file", "alias", "note"}
 
 
@@ -109,6 +112,16 @@ class HabitsManager:
                         f'{self.log_file}: line {reader.line_num}: invalid date "{entry["date"]}",'
                         " expected YYYY-MM-DD"
                     ) from None
+                if status not in LOG_STATUSES:
+                    problem = (
+                        "missing status"
+                        if status is None
+                        else f'unknown status "{status}"'
+                    )
+                    raise ValueError(
+                        f"{self.log_file}: line {reader.line_num}: {problem},"
+                        f" expected one of {', '.join(LOG_STATUSES)}"
+                    )
 
                 if habit := self.habits.get(name):
                     habit.log.set_status(date, status)
