@@ -17,6 +17,7 @@ from .habit import Habit
 from .log import STATUSES
 
 LOG_DATE_FORMAT = "%Y-%m-%d"
+LOG_FIELDS = ["date", "name", "status"]
 # Statuses that may appear in the log; "no status" (None) is never written
 LOG_STATUSES: tuple[str, ...] = tuple(s for s in STATUSES if s is not None)
 HABIT_KEYS = {"name", "due_on", "file", "alias", "note"}
@@ -101,6 +102,14 @@ class HabitsManager:
 
         with f:
             reader = csv.DictReader(f)
+            # Columns are matched by name, so their order doesn't matter, but any other column
+            # would be dropped on save. None means the file is empty: no history yet.
+            header = reader.fieldnames
+            if header is not None and sorted(header) != sorted(LOG_FIELDS):
+                raise ValueError(
+                    f"{self.log_file}: line 1: expected the header {','.join(LOG_FIELDS)},"
+                    f" got {','.join(header) or 'an empty line'}"
+                )
 
             for entry in reader:
                 name = entry["name"]
@@ -148,7 +157,7 @@ class HabitsManager:
         )
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-                writer = csv.DictWriter(f, fieldnames=["date", "name", "status"])
+                writer = csv.DictWriter(f, fieldnames=LOG_FIELDS)
                 writer.writeheader()
                 for name, habit in self.habits.items():
                     for date, status in habit.log.statuses.items():
