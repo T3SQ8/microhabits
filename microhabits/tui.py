@@ -155,6 +155,16 @@ def _decide_attr(is_selected: bool, hide_completed: bool, is_due: bool) -> int:
     return attr
 
 
+def _compute_scroll(selected: int, n_rows: int, visible: int, margin: int) -> int:
+    """Return the first habit row to show in a window of `visible` rows so that the selected row
+    is on screen, with up to `margin` rows below it, and without scrolling past the last row.
+    """
+    # A margin too large for the window would push the selection off screen
+    margin = max(0, min(margin, (visible - 1) // 2))
+    scroll = selected - visible + 1 + margin
+    return max(0, min(scroll, n_rows - visible))
+
+
 def _handle_keypress(key: str, tui: TuiState, options: OptionsManager, stdscr) -> None:
     if key in KEYBINDS:
         KEYBINDS[key](tui=tui, options=options, stdscr=stdscr)
@@ -234,7 +244,12 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
         header_bottom = header_matrix.get_height() - 1
         scroll_margin = options.get("scroll_margin")
 
-        scroll = max(0, tui.selected_habit_idx - y_max + header_bottom + scroll_margin)
+        scroll = _compute_scroll(
+            selected=tui.selected_habit_idx,
+            n_rows=habits_matrix.get_height(),
+            visible=y_max - header_bottom,
+            margin=scroll_margin,
+        )
 
         TextMatrixPad(header_matrix).display_at((0, 0), (0, 0), (header_bottom, x_max))
         TextMatrixPad(habits_matrix).display_at(
