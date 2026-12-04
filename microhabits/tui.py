@@ -39,6 +39,7 @@ KEYBINDS: dict[str, Callable] = {
     "E": keybinds.open_in_editor,
     "T": keybinds.show_note,
     "S": keybinds.next_status_all,
+    "KEY_RESIZE": keybinds.redraw,  # sent by curses when the terminal is resized
 }
 
 type Position = tuple[int, int]

@@ -109,6 +109,14 @@ def toggle_show_aliases(*_, options: OptionsManager):
 
 
 @keybind_handler
+def redraw(*_, stdscr):
+    # After a resize the terminal may have dropped what was on screen, while curses assumes it
+    # is still there and would only redraw changes; repaint everything instead.
+    stdscr.clear()
+    stdscr.refresh()
+
+
+@keybind_handler
 def open_in_editor(*_, tui: TuiState, stdscr):
     habit = tui.get_selected_habit()
     if habit and (file := habit.get_file()):
