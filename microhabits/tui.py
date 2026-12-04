@@ -244,16 +244,26 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
         header_bottom = header_matrix.get_height() - 1
         scroll_margin = options.get("scroll_margin")
 
-        scroll = _compute_scroll(
-            selected=tui.selected_habit_idx,
-            n_rows=habits_matrix.get_height(),
-            visible=y_max - header_bottom,
-            margin=scroll_margin,
-        )
+        visible = y_max - header_bottom  # habit rows that fit below the header
 
-        TextMatrixPad(header_matrix).display_at((0, 0), (0, 0), (header_bottom, x_max))
-        TextMatrixPad(habits_matrix).display_at(
-            (scroll, 0), (header_bottom + 1, 0), (y_max, x_max)
-        )
+        if visible < 1:
+            # Not even one habit row fits; keys still work, so "q" quits and resizing redraws
+            stdscr.erase()
+            if x_max > 0:  # never write the bottom-right cell, curses refuses it
+                stdscr.addnstr(0, 0, "Terminal too small", x_max)
+            stdscr.refresh()
+        else:
+            scroll = _compute_scroll(
+                selected=tui.selected_habit_idx,
+                n_rows=habits_matrix.get_height(),
+                visible=visible,
+                margin=scroll_margin,
+            )
+            TextMatrixPad(header_matrix).display_at(
+                (0, 0), (0, 0), (header_bottom, x_max)
+            )
+            TextMatrixPad(habits_matrix).display_at(
+                (scroll, 0), (header_bottom + 1, 0), (y_max, x_max)
+            )
 
         _handle_keypress(stdscr.getkey(), tui, options, stdscr)
