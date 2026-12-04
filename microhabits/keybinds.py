@@ -172,7 +172,12 @@ def show_note(*_, tui: TuiState, stdscr):
     # into the pad's bottom-right cell, which makes curses raise an error.
     note_pad = curses.newpad(max(1, len(wrapped_note)), content_width + 1)
     for row, line in enumerate(wrapped_note):
-        note_pad.addstr(row, 0, line)
+        try:
+            note_pad.addstr(row, 0, line)
+        except curses.error:
+            # The line is wider than measured (e.g. the terminal shows some characters wider
+            # than expected); curses has written what fits, so leave it cut off.
+            pass
 
     scroll = 0
     while True:
