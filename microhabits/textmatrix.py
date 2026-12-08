@@ -4,6 +4,8 @@ from collections.abc import Iterator
 from curses import A_NORMAL
 from dataclasses import dataclass
 
+from .textwidth import fit
+
 
 @dataclass
 class TextCell:
@@ -43,14 +45,8 @@ class TextMatrix:
 
     def get_cell(self, i: int, j: int) -> tuple[str, int]:
         tc: TextCell = self.content[i][j]
-        max_width = self.widths[j]
-
-        if len(text := tc.text) > max_width:
-            text = text[: max_width - 1] + self.cutoff_char
-        else:
-            text = text.ljust(max_width)
-
-        return text, tc.attr
+        # Shortened and padded by display width, so wide characters keep the columns aligned
+        return fit(tc.text, self.widths[j], self.cutoff_char), tc.attr
 
     def get_cell_start(self, i: int, j: int) -> CellCoords:
         return sum(self.widths[:i]), j

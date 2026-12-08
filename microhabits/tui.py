@@ -63,7 +63,7 @@ class TextMatrixPad:
             for j in range(len(self.tm.get_row(i))):
                 text, attr = self.tm.get_cell(i, j)
                 self.pad.addstr(i, col, text, attr)
-                col += len(text)
+                col += self.tm.widths[j]  # text fills its column exactly
 
         pminrow, pmincol = pad_min
         sminrow, smincol = screen_min

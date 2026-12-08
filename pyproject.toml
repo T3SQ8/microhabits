@@ -8,7 +8,7 @@ version = "0.0.4"
 description = "Minimal habit tracker"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["pyyaml", "filelock", "sortedcontainers"]
+dependencies = ["pyyaml", "filelock", "sortedcontainers", "wcwidth"]
 
 [project.optional-dependencies]
 typing = [

@@ -8,12 +8,13 @@ import curses
 import inspect
 import os
 import subprocess
-import textwrap
 from datetime import timedelta
 from functools import wraps
 from typing import TYPE_CHECKING
 
 from microhabits.options import OptionsManager
+
+from .textwidth import shorten, wrap
 
 if TYPE_CHECKING:
     from .tui import TuiState
@@ -138,15 +139,7 @@ def show_note(*_, tui: TuiState, stdscr):
     wrapped_note = [
         line
         for source_line in note.splitlines() or [""]
-        for line in (
-            textwrap.wrap(
-                source_line,
-                content_width,
-                drop_whitespace=False,
-                replace_whitespace=False,
-            )
-            or [""]
-        )
+        for line in wrap(source_line, content_width)
     ]
     popup_height = min(len(wrapped_note) + 2, screen_height - 2)
 
@@ -161,16 +154,20 @@ def show_note(*_, tui: TuiState, stdscr):
 
     window = curses.newwin(popup_height, popup_width, top, left)
     window.box()
-    title = f" {habit.get_name()} "[: popup_width - 4]
+    title = shorten(f" {habit.get_name()} ", popup_width - 4)
     window.addstr(0, 2, title, curses.A_BOLD)
     window.addstr(
         popup_height - 1, 2, " Up/Down scroll, any other key closes "[: popup_width - 4]
     )
     window.refresh()
 
-    # One spare column so a full-width line on the last row doesn't write
-    # into the pad's bottom-right cell, which makes curses raise an error.
-    note_pad = curses.newpad(max(1, len(wrapped_note)), content_width + 1)
+    # Lines are wrapped to content_width, but curses may count some characters as wider (e.g. it
+    # counts each part of a joined emoji like a family emoji). Curses counts at most 2 columns per
+    # character, so this is wide enough that it never wraps a line onto the next row itself; any
+    # excess is just not shown. The spare column keeps a full-width line on the last row out of
+    # the pad's bottom-right cell, which makes curses raise an error.
+    pad_width = max(content_width, 2 * max(map(len, wrapped_note))) + 1
+    note_pad = curses.newpad(max(1, len(wrapped_note)), pad_width)
     for row, line in enumerate(wrapped_note):
         try:
             note_pad.addstr(row, 0, line)
