@@ -13,6 +13,11 @@ from .habits_collection import HabitsManager
 from .options import OptionsManager
 from .textmatrix import TextCell, TextMatrix
 
+# A day lasts until 03:00, so checking off habits just after midnight counts for the evening before
+DAY_START = datetime.time(3, 0)
+# How often to wake up while waiting for a key, to notice when the day changes
+DAY_CHECK_INTERVAL_MS = 60_000
+
 STATUSES_DISPLAY = {
     None: " ",
     "COMPLETED": "y",
@@ -80,6 +85,12 @@ class OnScreenDate:
         self.pretty_date: str = self.date.strftime(self.pretty_format)
 
 
+def _current_day(now: datetime.datetime | None = None) -> datetime.date:
+    """Return the date the habits are being tracked for: today, or yesterday before DAY_START."""
+    now = now or datetime.datetime.now()
+    return (now - timedelta(days=1)).date() if now.time() < DAY_START else now.date()
+
+
 @dataclass
 class TuiState:
     """Manages state of TUI."""
@@ -88,8 +99,8 @@ class TuiState:
     days_forward: int
     pretty_format: str
     tui_habits: list[Habit]
-    today: datetime.date = datetime.date.today()
-    selected_date: datetime.date = datetime.date.today()
+    today: datetime.date
+    selected_date: datetime.date
     selected_habit_idx: int = 0
     curses_loop: bool = True
 
@@ -98,6 +109,15 @@ class TuiState:
             OnScreenDate(self.selected_date + timedelta(days=delta), self.pretty_format)
             for delta in range(-self.days_back, self.days_forward + 1)
         ]
+
+    def update_today(self) -> None:
+        """Move `today` on once the day has changed, taking the selection along if it was on
+        today; a selection on another date is left where it is."""
+        new_today = _current_day()
+        if new_today != self.today:
+            if self.selected_date == self.today:
+                self.selected_date = new_today
+            self.today = new_today
 
     def get_selected_habit(self) -> Habit | None:
         """Return the selected habit, or None when there are no habits to show."""
@@ -173,21 +193,22 @@ def _handle_keypress(key: str, tui: TuiState, options: OptionsManager, stdscr) -
 
 def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
     """Start TUI."""
+    today = _current_day()
     tui = TuiState(
         days_back=options.get("days_back"),
         days_forward=options.get("days_forward"),
         pretty_format=options.get("pretty_date_format"),
         tui_habits=habits_manager.get_unhidden(),
+        today=today,
+        selected_date=today,
     )
-
-    # if time is between 00:00 and 03:00, stay on previous day
-    if datetime.time(0, 0) <= datetime.datetime.now().time() < datetime.time(3, 0):
-        tui.selected_date -= timedelta(days=1)
 
     curses.curs_set(0)  # hide cursor
     stdscr.refresh()  # needed so everything displays at program start without a keypress
 
     while tui.curses_loop:
+        tui.update_today()
+
         max_name_length = options.get("name_cutoff")
         date_padding = options.get("date_padding")
         n_days_back = options.get("days_back")
@@ -267,4 +288,13 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
                 (scroll, 0), (header_bottom + 1, 0), (y_max, x_max)
             )
 
-        _handle_keypress(stdscr.getkey(), tui, options, stdscr)
+        # Wait for a key, but wake up periodically so a change of day is shown without one. The
+        # timeout is only for this wait; other key reads (e.g. the note popup) keep blocking.
+        stdscr.timeout(DAY_CHECK_INTERVAL_MS)
+        try:
+            key = stdscr.getkey()
+        except curses.error:  # no key before the timeout
+            continue
+        finally:
+            stdscr.timeout(-1)
+        _handle_keypress(key, tui, options, stdscr)
