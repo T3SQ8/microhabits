@@ -99,7 +99,8 @@ def check_due(log: Log, due_on: DueOn, selected_day: datetime.date) -> bool:
             return True
 
     # Frequency specifies the space between each day until due
-    if specified_frequency := due_on.get("frequency"):
+    # "is not None", so frequency=0 reaches its case rather than being treated as unset
+    if (specified_frequency := due_on.get("frequency")) is not None:
         match specified_frequency:
             case 0:  # Never due if frequency=0
                 return False
