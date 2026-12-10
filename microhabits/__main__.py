@@ -105,6 +105,9 @@ def main():
             f'Another instance is already using "{log_path}". Exiting.', file=sys.stderr
         )
         sys.exit(1)
+    except KeyboardInterrupt:
+        # Ctrl-C: the log has already been saved above, so just exit quietly
+        sys.exit(130)  # the usual exit status for a program stopped by Ctrl-C
 
 
 if __name__ == "__main__":
