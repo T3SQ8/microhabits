@@ -16,7 +16,6 @@ class TextCell:
 type TextRow = list[TextCell]
 type TextContent = list[TextRow]
 type ColWidths = list[int]
-type CellCoords = tuple[int, int]
 
 
 class TextMatrix:
@@ -47,6 +46,3 @@ class TextMatrix:
         tc: TextCell = self.content[i][j]
         # Shortened and padded by display width, so wide characters keep the columns aligned
         return fit(tc.text, self.widths[j], self.cutoff_char), tc.attr
-
-    def get_cell_start(self, i: int, j: int) -> CellCoords:
-        return sum(self.widths[:i]), j
