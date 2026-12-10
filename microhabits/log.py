@@ -34,5 +34,6 @@ class Log:
         self.set_status(date, new_status)
 
     def n_days_before(self, date: datetime.date, n: int) -> list[Status]:
-        """Return a list of statuses for the n days preceding the given date."""
-        return [self.get_status(date - datetime.timedelta(n)) for n in range(n)]
+        """Return the statuses of the n days ending on the given date: the date itself and the
+        n - 1 days before it, newest first."""
+        return [self.get_status(date - datetime.timedelta(days)) for days in range(n)]
