@@ -20,7 +20,7 @@ LOG_DATE_FORMAT = "%Y-%m-%d"
 LOG_FIELDS = ["date", "name", "status"]
 # Statuses that may appear in the log; "no status" (None) is never written
 LOG_STATUSES: tuple[str, ...] = tuple(s for s in STATUSES if s is not None)
-HABIT_KEYS = {"name", "due_on", "file", "alias", "note"}
+HABIT_KEYS = {"name", "due", "cooldown", "file", "alias", "note"}
 
 
 @dataclass
@@ -86,7 +86,7 @@ class HabitsManager:
             if name in self.habits:
                 raise ValueError(f"{where}: another habit already has this name")
 
-            due_on = parse_due_on(habit.get("due_on"), where)  # None: due daily
+            due_on = parse_due_on(habit, where)  # None: due daily
             file = habit.get("file")
             alias = habit.get("alias")
             note = habit.get("note")
@@ -138,9 +138,7 @@ class HabitsManager:
                     # create habit if it exists in log but not in habits.yml, will be hidden tui but
                     # removing this section will delete the habits past logs next time it is saved
                     # to file
-                    habit = Habit(
-                        name=name, due_on={"frequency": 0}, hide_from_tui=True
-                    )
+                    habit = Habit(name=name, due_on={}, hide_from_tui=True)
                     habit.set_status(date, status)
                     self.habits[name] = habit
 

@@ -1,32 +1,47 @@
+# When a habit is due is set with "due", either one rule or a list of rules.
+# A habit is due on a day if ANY of its rules matches that day:
+#   daily                 every day (the default when "due" is left out)
+#   never                 never shown as due
+#   monday, mon, ...      that weekday; also "weekdays" (mon-fri) and "weekends" (sat-sun)
+#   1st, 15th, ...        that day of the month (plain numbers like 15 work too)
+#   every N days          N days after it was last completed
+# "cooldown: N days" makes a habit not due again until N days after it was last
+# completed, even on a day one of its rules matches.
+# A day you have already marked (completed, skipped or failed) is never due.
+
 habits:
   - name: Habit with an alias (SHIFT-A)
-    due_on:
-      days_of_week: ['monday', 'wednesday', 'friday']
+    due: [monday, wednesday, friday]
     alias: FOO
 
   - name: Random habit
-    due_on:
-      frequency: 3 # due every 3 days
+    due: every 3 days
 
   - name: Habit with a file attached (SHIFT-E)
     file: file.txt
-    due_on:
-      days_of_month: [1, 15]
+    due: [1st, 15th]
     alias: BKPS
+
+  - name: Habit due only on saturdays
+    due: saturday
+
+  - name: Habit due on the first of every month
+    due: 1st
+
+  - name: Habit due on weekends, at most once every two weeks
+    due: weekends
+    cooldown: 14 days
 
   - name: Really Really Really Really Really Long Name
     # due daily by default
     alias: REALLY
 
   - name: Play videogames
-    due_on:
-      frequency: 0 # will never be shown as due
+    due: never
 
   - name: Habit that is due on every monday or every 4th day
     file: backup-steps.txt
-    due_on:
-      days_of_week: ['monday']
-      frequency: 4
+    due: [monday, every 4 days]
 
   - name: Habit with a really long note (SHIFT-T)
     note: |
