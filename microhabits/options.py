@@ -1,9 +1,13 @@
 """Helpers for managing and loading options"""
 
 from os import PathLike
-from typing import Any, Self, TypedDict
+from typing import Any, Literal, Self, TypedDict, get_args
 
 import yaml
+
+
+type TagsPosition = Literal["end", "start"]
+TAGS_POSITIONS: tuple[TagsPosition, ...] = get_args(TagsPosition.__value__)
 
 
 class Options(TypedDict):
@@ -19,6 +23,7 @@ class Options(TypedDict):
     pretty_date_format: str
     show_alias: bool
     scroll_margin: int
+    tags_position: TagsPosition  # where the [f]/[n]/[f,n] tags go relative to the name
 
 
 DEFAULT_OPTIONS: Options = {
@@ -32,6 +37,7 @@ DEFAULT_OPTIONS: Options = {
     "pretty_date_format": "%d/%m (%a)",
     "show_alias": False,
     "scroll_margin": 3,
+    "tags_position": "end",
 }
 
 
@@ -61,6 +67,10 @@ class OptionsManager:
         for k, v in conf.items():
             if k not in self.options:
                 raise ValueError(f'non-valid config "{k}" specified in "{opt_file}"')
+            if k == "tags_position" and v not in TAGS_POSITIONS:
+                raise ValueError(
+                    f'"{k}" must be one of {", ".join(TAGS_POSITIONS)} in "{opt_file}", got {v!r}'
+                )
             self.options[k] = v
         return self
 

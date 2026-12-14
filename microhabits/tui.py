@@ -10,8 +10,9 @@ from typing import Callable
 from . import keybinds
 from .habit import Habit
 from .habits_collection import HabitsManager
-from .options import OptionsManager
+from .options import OptionsManager, TagsPosition
 from .textmatrix import TextCell, TextMatrix
+from .textwidth import display_width, shorten
 
 # A day lasts until 03:00, so checking off habits just after midnight counts for the evening before
 DAY_START = datetime.time(3, 0)
@@ -132,28 +133,34 @@ class TuiState:
         return len(self.tui_habits)
 
 
-def _decide_onscreen_name(habit: Habit, show_alias: bool) -> str:
+def _decide_onscreen_name(
+    habit: Habit,
+    show_alias: bool,
+    width: int,
+    cutoff_char: str,
+    tags_position: TagsPosition = "end",
+) -> str:
+    """Return the habit's name (or alias) with a [f]/[n]/[f,n] tag for an attached file and/or
+    note before or after it (`tags_position`), fitting in `width` columns with at least one
+    column left blank before the toggles. Only the name is shortened, so the tag stays visible.
+    """
+    width -= 1  # keep a space between the name and the toggle column
     if show_alias:
         name = habit.get_alias_or_name()
     else:
         name = habit.get_name()
 
-    has_file = bool(habit.get_file())
-    has_note = bool(habit.note)
+    tags = []
+    if habit.get_file():
+        tags.append("f")
+    if habit.note:
+        tags.append("n")
 
-    if has_file and has_note:
-        prefix = "[f,n]"
-    elif has_file:
-        prefix = "[f]"
-    elif has_note:
-        prefix = "[n]"
-    else:
-        prefix = ""
-
-    if prefix:
-        name = f"{prefix} {name}"
-
-    return name
+    tag = f"[{','.join(tags)}]" if tags else ""
+    name = shorten(name, max(0, width - display_width(tag) - bool(tag)), cutoff_char)
+    if not tag:
+        return name
+    return f"{tag} {name}" if tags_position == "start" else f"{name} {tag}"
 
 
 def _decide_toggle(habit: Habit, date: datetime.date) -> str:
@@ -244,7 +251,13 @@ def run(stdscr, habits_manager: HabitsManager, options: OptionsManager):
 
         for habit in tui.tui_habits:
             row = habits_matrix.create_row()
-            onscreen_name = _decide_onscreen_name(habit, options.get("show_alias"))
+            onscreen_name = _decide_onscreen_name(
+                habit,
+                options.get("show_alias"),
+                max_name_length,
+                options.get("name_cutoff_char"),
+                options.get("tags_position"),
+            )
             is_selected = habit == tui.get_selected_habit()
 
             # The entire row shares the same attr, but each
